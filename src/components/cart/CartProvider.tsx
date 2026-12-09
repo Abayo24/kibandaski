@@ -1,10 +1,13 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import type { MenuItem } from "@/types/domain";
+import type { MenuItem, Vendor } from "@/types/domain";
 import type { OrderLine } from "@/lib/ordering/whatsapp";
 
 export type CatalogItem = Pick<MenuItem, "id" | "name" | "price" | "image" | "available" | "category" | "description">;
+
+/** The kibandaski this cart belongs to (what checkout needs to know). */
+export type CartVendor = Pick<Vendor, "slug" | "name" | "lat" | "lng" | "delivery" | "whatsapp"> & { openNow: boolean };
 
 export interface CartLine extends OrderLine {
   id: string;
@@ -18,7 +21,6 @@ type Action =
   | { type: "clear" };
 
 const MAX_QTY = 20;
-const STORAGE_KEY = "kibandaski:cart:v1";
 
 function reducer(state: Quantities, action: Action): Quantities {
   switch (action.type) {
@@ -37,6 +39,7 @@ function reducer(state: Quantities, action: Action): Quantities {
 }
 
 interface CartContextValue {
+  vendor: CartVendor;
   catalog: CatalogItem[];
   lines: CartLine[];
   count: number;
@@ -54,7 +57,9 @@ interface CartContextValue {
 
 const CartContext = createContext<CartContextValue | null>(null);
 
-export function CartProvider({ catalog, children }: { catalog: CatalogItem[]; children: React.ReactNode }) {
+export function CartProvider({ vendor, catalog, children }: { vendor: CartVendor; catalog: CatalogItem[]; children: React.ReactNode }) {
+  // One saved cart per kibandaski.
+  const STORAGE_KEY = `kibandaski:cart:v2:${vendor.slug}`;
   const [quantities, dispatch] = useReducer(reducer, {});
   const [isOpen, setOpen] = useState(false);
   const [message, setMessage] = useState("");
@@ -81,7 +86,7 @@ export function CartProvider({ catalog, children }: { catalog: CatalogItem[]; ch
       /* storage unavailable — start empty */
     }
     hydrated.current = true;
-  }, [byId]);
+  }, [byId, STORAGE_KEY]);
 
   useEffect(() => {
     if (!hydrated.current) return;
@@ -90,7 +95,7 @@ export function CartProvider({ catalog, children }: { catalog: CatalogItem[]; ch
     } catch {
       /* ignore */
     }
-  }, [quantities]);
+  }, [quantities, STORAGE_KEY]);
 
   const announce = useCallback((m: string) => {
     setMessage("");
@@ -113,6 +118,7 @@ export function CartProvider({ catalog, children }: { catalog: CatalogItem[]; ch
       return item ? [{ id, name: item.name, unitPrice: item.price, quantity, image: item.image }] : [];
     });
     return {
+      vendor,
       catalog,
       lines,
       count: lines.reduce((n, l) => n + l.quantity, 0),
@@ -127,7 +133,7 @@ export function CartProvider({ catalog, children }: { catalog: CatalogItem[]; ch
       closeCart: () => setOpen(false),
       announce,
     };
-  }, [quantities, byId, catalog, isOpen, setQuantity, announce]);
+  }, [vendor, quantities, byId, catalog, isOpen, setQuantity, announce]);
 
   return (
     <CartContext.Provider value={value}>

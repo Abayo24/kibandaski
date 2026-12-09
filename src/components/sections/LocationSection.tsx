@@ -1,27 +1,140 @@
 import Image from "next/image";
-import { mainBranch, site } from "@/config/site";
-import { formatTime } from "@/lib/format";
-import { whatsappLink } from "@/lib/ordering/whatsapp";
+import Link from "next/link";
+import { formatKES, formatTime } from "@/lib/format";
+import { directionsLink } from "@/lib/geo";
+import { WEEKDAYS, todayIndex } from "@/lib/hours";
+import { toLocalDisplay, whatsappLink } from "@/lib/ordering/whatsapp";
 import { buttonClass } from "@/components/ui/button";
 import { ClockIcon, PhoneIcon, PinIcon, WhatsAppIcon } from "@/components/ui/Icons";
 import { Chilli, Sparkle, Sunburst } from "@/components/art/Art";
+import type { DayHours, Vendor } from "@/types/domain";
 
-export function OpeningHoursList({ tone = "light" }: { tone?: "light" | "dark" }) {
+export function OpeningHoursList({ hours, tone = "light" }: { hours: DayHours[]; tone?: "light" | "dark" }) {
+  const today = todayIndex();
+  // Monday-first reads more naturally
+  const order = [1, 2, 3, 4, 5, 6, 0];
   return (
     <dl className="space-y-2">
-      {mainBranch.hours.map((h) => (
-        <div key={h.label} className={`flex justify-between gap-4 border-b border-dashed pb-2 ${tone === "dark" ? "border-cream/25" : "border-cocoa/20"}`}>
-          <dt className="font-semibold">{h.label}</dt>
-          <dd className="tabular-nums">
-            {formatTime(h.opens)} – {formatTime(h.closes)}
-          </dd>
-        </div>
-      ))}
+      {order.map((i) => {
+        const h = hours[i]!;
+        return (
+          <div
+            key={i}
+            className={`flex justify-between gap-4 border-b border-dashed pb-2 ${tone === "dark" ? "border-cream/25" : "border-cocoa/20"} ${i === today ? "font-extrabold" : ""}`}
+          >
+            <dt>
+              {WEEKDAYS[i]}
+              {i === today && <span className="ml-2 text-xs font-bold uppercase tracking-wide opacity-80">(today)</span>}
+            </dt>
+            <dd className="tabular-nums">{h.closed ? "Closed" : `${formatTime(h.open)} – ${formatTime(h.close)}`}</dd>
+          </div>
+        );
+      })}
     </dl>
   );
 }
 
-export function CtaBanner() {
+/** Where to find a kibandaski, when it's open and how delivery works. */
+export function VendorInfo({ vendor: v }: { vendor: Vendor }) {
+  const d = v.delivery;
+  return (
+    <section id="info" aria-labelledby="info-heading" className="container-page py-12 sm:py-16">
+      <h2 id="info-heading" className="display text-[clamp(2.4rem,7vw,4.5rem)] text-ember">
+        Find {v.name}
+      </h2>
+      <div className="mt-8 grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
+        <div className="on-dark flex flex-col gap-6 rounded-5xl bg-cocoa p-6 text-cream sm:p-8">
+          <div className="grid gap-6 sm:grid-cols-2">
+            <div>
+              <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-widest text-maize">
+                <PinIcon className="size-5" /> Location
+              </h3>
+              <address className="mt-2 text-lg not-italic text-cream/90">
+                {[v.address, v.town, v.county].filter(Boolean).join(", ")}
+              </address>
+              <a href={directionsLink(v.lat, v.lng)} target="_blank" rel="noopener noreferrer" className={buttonClass("outline-light", "sm", "mt-3")}>
+                Get directions
+              </a>
+            </div>
+            <div>
+              <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-widest text-maize">
+                <PhoneIcon className="size-5" /> Contact
+              </h3>
+              <a href={`tel:+${v.whatsapp}`} className="mt-2 inline-flex min-h-11 items-center text-xl font-extrabold underline decoration-maize decoration-2 underline-offset-4">
+                {toLocalDisplay(v.whatsapp)}
+              </a>
+              <a
+                href={whatsappLink(v.whatsapp, `Hello ${v.name}, I have a question.`)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-1 flex min-h-11 items-center gap-2 font-semibold text-cream/90 hover:text-maize"
+              >
+                <WhatsAppIcon className="size-5" /> Chat on WhatsApp
+              </a>
+            </div>
+          </div>
+          <div>
+            <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-widest text-maize">
+              <ClockIcon className="size-5" /> Opening hours (Kenyan time)
+            </h3>
+            <div className="mt-3">
+              <OpeningHoursList hours={v.hours} tone="dark" />
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-5xl bg-sand p-6 sm:p-8">
+          <h3 className="display text-3xl text-cocoa">Delivery &amp; pick-up</h3>
+          <ul className="mt-4 space-y-3 text-lg">
+            <li className="flex gap-3">
+              <span aria-hidden className={`mt-1 grid size-6 shrink-0 place-items-center rounded-full text-sm font-black ${d.offersDelivery ? "bg-sukuma text-cream" : "bg-cocoa/15"}`}>
+                {d.offersDelivery ? "✓" : "–"}
+              </span>
+              <span>
+                {d.offersDelivery ? (
+                  <>
+                    <strong>Delivers up to {d.radiusKm} km.</strong> {formatKES(d.baseFee)} + {formatKES(d.feePerKm)} per km
+                    (e.g. 2 km = {formatKES(d.baseFee + 2 * d.feePerKm)}).
+                  </>
+                ) : (
+                  "No delivery. Pick-up only."
+                )}
+              </span>
+            </li>
+            <li className="flex gap-3">
+              <span aria-hidden className={`mt-1 grid size-6 shrink-0 place-items-center rounded-full text-sm font-black ${d.offersPickup ? "bg-sukuma text-cream" : "bg-cocoa/15"}`}>
+                {d.offersPickup ? "✓" : "–"}
+              </span>
+              <span>{d.offersPickup ? "Pick-up from the kibanda, free." : "No pick-up. Delivery only."}</span>
+            </li>
+            {d.minOrder > 0 && (
+              <li className="flex gap-3">
+                <span aria-hidden className="mt-1 grid size-6 shrink-0 place-items-center rounded-full bg-maize text-sm font-black">!</span>
+                <span>Minimum order {formatKES(d.minOrder)}.</span>
+              </li>
+            )}
+          </ul>
+          <p className="mt-6 text-cocoa-700">
+            Pin your location at checkout to see the exact delivery fee before you order. You pay {v.name} directly
+            (cash or M-Pesa, as you agree on WhatsApp).
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function CtaBanner({
+  heading = "Hungry? Tuko ready.",
+  body = "Find a kibandaski near you and order on WhatsApp in a minute.",
+  cta = { label: "Find food near me", href: "/#near-me" },
+  secondary = { label: "List your kibandaski", href: "/vendor/login?mode=signup" },
+}: {
+  heading?: string;
+  body?: string;
+  cta?: { label: string; href: string };
+  secondary?: { label: string; href: string } | null;
+}) {
   return (
     <section aria-labelledby="cta-heading" className="container-page pt-16 sm:pt-24">
       <div className="reveal relative isolate overflow-hidden rounded-5xl bg-maize px-5 py-14 text-center sm:px-10 sm:py-20">
@@ -36,96 +149,17 @@ export function CtaBanner() {
           <Image src="/images/chicken-chips.webp" alt="" fill sizes="14rem" className="object-cover" quality={70} />
         </div>
         <h2 id="cta-heading" className="display mx-auto max-w-[12ch] text-[clamp(2.8rem,9vw,6rem)] text-ember-700">
-          Hungry? Tuko ready.
+          {heading}
         </h2>
-        <p className="mx-auto mt-4 max-w-md text-lg font-medium text-cocoa">
-          Send your order on WhatsApp or pull up a chair. Your next meal is waiting.
-        </p>
+        <p className="mx-auto mt-4 max-w-md text-lg font-medium text-cocoa">{body}</p>
         <div className="mt-8 flex flex-col justify-center gap-3 min-[430px]:flex-row">
-          <a href={whatsappLink(mainBranch.whatsapp, "Hello Kibandaski, I'd like to place an order.")} target="_blank" rel="noopener noreferrer" className={buttonClass("ember", "lg")}>
-            <WhatsAppIcon className="size-6" />
-            Order on WhatsApp
-            <span className="sr-only">(opens WhatsApp)</span>
-          </a>
-          <a href={`tel:+${mainBranch.whatsapp}`} className={buttonClass("outline", "lg")}>
-            <PhoneIcon className="size-5" />
-            Call {mainBranch.phoneDisplay}
-          </a>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-export function LocationSection({ headingLevel = "h2", title = "Come through" }: { headingLevel?: "h1" | "h2"; title?: string }) {
-  const b = mainBranch;
-  const Heading = headingLevel;
-  const Sub = headingLevel === "h1" ? "h2" : "h3";
-  const address = [b.street, b.area, b.city, b.country].filter(Boolean).join(", ");
-
-  return (
-    <section id="visit" aria-labelledby="visit-heading" className="container-page py-16 sm:py-24">
-      <Heading id="visit-heading" className="display text-[clamp(2.6rem,8vw,5rem)] text-ember">
-        {title}
-      </Heading>
-      <div className="mt-8 grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
-        <div className="on-dark flex flex-col gap-6 rounded-5xl bg-cocoa p-6 text-cream sm:p-8">
-          <div>
-            <Sub className="flex items-center gap-2 text-sm font-bold uppercase tracking-widest text-maize">
-              <PinIcon className="size-5" /> Find us
-            </Sub>
-            <address className="not-italic">
-              <p className="display mt-2 text-4xl normal-case">{site.name}</p>
-              <p className="mt-1 text-lg text-cream/90">{address}</p>
-            </address>
-
-            <Sub className="mt-6 flex items-center gap-2 text-sm font-bold uppercase tracking-widest text-maize">
-              <PhoneIcon className="size-5" /> Phone
-            </Sub>
-            <a href={`tel:+${b.whatsapp}`} className="mt-1 inline-flex min-h-11 items-center text-2xl font-extrabold underline decoration-maize decoration-2 underline-offset-4">
-              {b.phoneDisplay}
-            </a>
-          </div>
-
-          <div>
-            <Sub className="flex items-center gap-2 text-sm font-bold uppercase tracking-widest text-maize">
-              <ClockIcon className="size-5" /> Opening hours
-            </Sub>
-            <div className="mt-3">
-              <OpeningHoursList tone="dark" />
-            </div>
-          </div>
-
-          <a href={whatsappLink(b.whatsapp, "Hello Kibandaski, I'd like to place an order.")} target="_blank" rel="noopener noreferrer" className={buttonClass("primary", "lg", "mt-auto w-full")}>
-            <WhatsAppIcon className="size-6" />
-            Order via WhatsApp
-            <span className="sr-only">(opens WhatsApp)</span>
-          </a>
-        </div>
-
-        <div className="relative min-h-80 overflow-hidden rounded-5xl bg-sand lg:min-h-full">
-          {b.mapEmbedUrl ? (
-            <iframe
-              src={b.mapEmbedUrl}
-              title={`Map showing ${site.name} location`}
-              className="absolute inset-0 size-full border-0"
-              loading="lazy"
-              referrerPolicy="strict-origin-when-cross-origin"
-              allowFullScreen
-            />
-          ) : (
-            <div className="absolute inset-0 grid place-items-center p-6 text-center">
-              <svg aria-hidden className="absolute inset-0 size-full text-sand-deep" preserveAspectRatio="none" viewBox="0 0 400 300">
-                <path d="M0 80 C100 60 160 140 400 100 M0 200 C120 180 260 260 400 210 M120 0 C140 100 90 200 140 300 M280 0 C260 120 320 180 290 300" stroke="currentColor" strokeWidth="14" fill="none" />
-              </svg>
-              <div className="relative">
-                <span className="mx-auto grid size-16 place-items-center rounded-full bg-ember text-cream shadow-lg">
-                  <PinIcon className="size-8" />
-                </span>
-                <p className="mt-4 text-xl font-extrabold">Map coming soon</p>
-                <p className="mt-1 max-w-xs text-cocoa-700">Message us on WhatsApp and we&apos;ll share our exact location pin.</p>
-              </div>
-            </div>
+          <Link href={cta.href} className={buttonClass("ember", "lg")}>
+            {cta.label}
+          </Link>
+          {secondary && (
+            <Link href={secondary.href} className={buttonClass("outline", "lg")}>
+              {secondary.label}
+            </Link>
           )}
         </div>
       </div>

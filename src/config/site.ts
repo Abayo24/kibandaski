@@ -1,8 +1,7 @@
-import type { Branch } from "@/types/domain";
-
 /**
- * Site-wide settings. Edit here (or via environment variables) —
- * no component contains hard-coded contact details.
+ * Platform-wide settings for the Kibandaski marketplace. Each kibandaski
+ * manages its own details in the vendor dashboard; this file is only
+ * about the platform itself.
  */
 
 const DEFAULT_WHATSAPP = "254769622996";
@@ -37,37 +36,23 @@ function resolveSiteUrl(): string {
 
 const whatsapp = resolveWhatsapp(process.env.NEXT_PUBLIC_WHATSAPP_NUMBER);
 
-/** Kibandaski currently has one branch. Add more here when you expand. */
-export const branches: Branch[] = [
-  {
-    id: "main",
-    name: "Kibandaski",
-    // TODO: add the street / area once confirmed, e.g. street: "Moi Avenue", area: "CBD", city: "Nairobi"
-    country: "Kenya",
-    countryCode: "KE",
-    phoneDisplay: "0769 622 996",
-    whatsapp,
-    hours: [
-      { label: "Monday – Friday", days: ["Mo", "Tu", "We", "Th", "Fr"], opens: "07:00", closes: "22:00" },
-      { label: "Saturday", days: ["Sa"], opens: "08:00", closes: "23:00" },
-      { label: "Sunday", days: ["Su"], opens: "09:00", closes: "21:00" },
-    ],
-    mapEmbedUrl: (process.env.NEXT_PUBLIC_MAP_EMBED_URL ?? "").trim(),
-  },
-];
-
-export const mainBranch = branches[0]!;
+/** Platform support contact (vendors and customers who need help). */
+export const support = {
+  whatsapp,
+  phoneDisplay: `0${whatsapp.slice(3, 6)} ${whatsapp.slice(6, 9)} ${whatsapp.slice(9)}`,
+};
 
 export const site = {
   name: "Kibandaski",
-  title: "Kibandaski | Kenyan Food & Restaurant",
+  title: "Kibandaski | Kenyan Food Near You, Ordered on WhatsApp",
   description:
-    "Order delicious Kenyan meals from Kibandaski. Browse our menu and order fresh food through WhatsApp.",
+    "Find kibandaskis near you anywhere in Kenya. See menus, prices and delivery fees, then order on WhatsApp.",
   shortDescription:
-    "Fresh, filling Kenyan meals — nyama choma, pilau, ugali, chapati and more. Browse, pick, and order on WhatsApp.",
+    "Kenya's kibandaskis in one place. Find food near you, see what it costs, and order on WhatsApp.",
   url: resolveSiteUrl(),
   locale: "en_KE",
   keywords: [
+    "kibandaski near me",
     "Kenyan restaurant",
     "Kenyan food",
     "restaurant in Kenya",
@@ -75,6 +60,7 @@ export const site = {
     "Kenyan lunch",
     "food delivery Kenya",
     "order food WhatsApp Kenya",
+    "food near me Kenya",
     "pilau",
     "ugali",
     "chapati",
@@ -87,8 +73,8 @@ export const site = {
     { name: "X", href: "https://x.com/kibandaski" },
   ],
   nav: [
-    { label: "Home", href: "/" },
-    { label: "Menu", href: "/menu" },
+    { label: "Find food", href: "/#near-me" },
+    { label: "Counties", href: "/#counties" },
     { label: "About", href: "/about" },
     { label: "Contact", href: "/contact" },
   ],

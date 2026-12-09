@@ -1,7 +1,6 @@
 import Image from "next/image";
 import { AddToOrder } from "@/components/menu/AddToOrder";
 import { formatKES } from "@/lib/format";
-import { getFeaturedItems } from "@/lib/repositories/menu";
 import type { MenuItem } from "@/types/domain";
 import { CircleText, Leaf, Sparkle, Tomato } from "@/components/art/Art";
 import { FlameIcon } from "@/components/ui/Icons";
@@ -15,9 +14,9 @@ function Price({ item, className = "" }: { item: MenuItem; className?: string })
   );
 }
 
-/** Editorial collage driven by `featured: true` menu items. */
-export async function FeaturedSection() {
-  const [a, b, c, d] = await getFeaturedItems(4);
+/** Editorial collage of a kibandaski's featured dishes (`featured: true`). */
+export function FeaturedSection({ items }: { items: MenuItem[] }) {
+  const [a, b, c, d] = items.filter((i) => i.featured && i.available).slice(0, 4);
   if (!a) return null;
 
   return (

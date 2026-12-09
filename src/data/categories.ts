@@ -10,4 +10,5 @@ export const categories: Category[] = [
   { id: "chapati", name: "Chapati", tagline: "Soft layers", image: "/images/chapati.webp", sortOrder: 7 },
   { id: "pilau", name: "Pilau", tagline: "Spiced right", image: "/images/pilau-beef.webp", sortOrder: 8 },
   { id: "drinks", name: "Drinks", tagline: "Cool down", image: "/images/passion-juice.webp", sortOrder: 9 },
+  { id: "other", name: "Other", tagline: "More good stuff", image: "/images/kachumbari.webp", sortOrder: 10 },
 ];

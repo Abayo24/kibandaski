@@ -4,12 +4,9 @@ import "./globals.css";
 import { site } from "@/config/site";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
-import { CartProvider, type CatalogItem } from "@/components/cart/CartProvider";
-import { CartMount } from "@/components/cart/CartMount";
-import { MobileCartBar } from "@/components/cart/MobileCartBar";
 import { JsonLd } from "@/components/seo/JsonLd";
-import { getMenuItems } from "@/lib/repositories/menu";
-import { restaurantJsonLd } from "@/lib/seo/jsonld";
+import { isDemoMode } from "@/lib/data/marketplace";
+import { platformJsonLd } from "@/lib/seo/jsonld";
 
 const display = Bricolage_Grotesque({
   subsets: ["latin"],
@@ -33,7 +30,7 @@ export const metadata: Metadata = {
     siteName: site.name,
     title: site.title,
     description: site.description,
-    images: [{ url: "/og.jpg", width: 1200, height: 630, alt: "Kibandaski — Kenyan food, ordered on WhatsApp" }],
+    images: [{ url: "/og.jpg", width: 1200, height: 630, alt: "Kibandaski: Kenyan food near you, ordered on WhatsApp" }],
   },
   twitter: { card: "summary_large_image", title: site.title, description: site.description, images: ["/og.jpg"] },
   robots: { index: true, follow: true },
@@ -48,19 +45,7 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const items = await getMenuItems();
-  const catalog: CatalogItem[] = items.map(({ id, name, price, image, available, category, description }) => ({
-    id,
-    name,
-    price,
-    image,
-    available,
-    category,
-    description,
-  }));
-  const prices = items.map((i) => i.price);
-
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en-KE" className={`${display.variable} ${sans.variable}`}>
       <body>
@@ -70,16 +55,17 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         >
           Skip to content
         </a>
-        <JsonLd data={restaurantJsonLd(Math.min(...prices), Math.max(...prices))} />
-        <CartProvider catalog={catalog}>
-          <Navbar />
-          <main id="main" tabIndex={-1} className="outline-none">
-            {children}
-          </main>
-          <Footer />
-          <MobileCartBar />
-          <CartMount />
-        </CartProvider>
+        <JsonLd data={platformJsonLd()} />
+        {isDemoMode && (
+          <p className="bg-maize px-4 py-2 text-center text-sm font-bold text-cocoa">
+            Demo mode: these are sample kibandaskis. Orders go to the Kibandaski support line.
+          </p>
+        )}
+        <Navbar />
+        <main id="main" tabIndex={-1} className="outline-none">
+          {children}
+        </main>
+        <Footer />
       </body>
     </html>
   );

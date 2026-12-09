@@ -1,18 +1,15 @@
 import Image from "next/image";
 import Link from "next/link";
-import { mainBranch } from "@/config/site";
-import { formatKES, formatTime } from "@/lib/format";
-import { whatsappLink } from "@/lib/ordering/whatsapp";
-import { getMenuItemById } from "@/lib/repositories/menu";
 import { buttonClass } from "@/components/ui/button";
-import { ArrowRightIcon, CheckIcon, WhatsAppIcon } from "@/components/ui/Icons";
+import { ArrowRightIcon, CheckIcon, PinIcon } from "@/components/ui/Icons";
 import { Chilli, CircleText, CurlyArrow, Leaf, Sparkle, Steam } from "@/components/art/Art";
 
 const MARQUEE = ["Nyama choma", "Pilau", "Chapati", "Ugali", "Samosa", "Chai", "Mishkaki", "Kuku fry", "Masala chips"];
 
-export async function Hero() {
-  const [hero, side] = await Promise.all([getMenuItemById("mishkaki-chips"), getMenuItemById("beef-samosa")]);
-  const earliest = [...mainBranch.hours].sort((a, b) => a.opens.localeCompare(b.opens))[0];
+const hero = { image: { src: "/images/mishkaki-chips.webp", alt: "Grilled beef skewers with chips and sliced tomatoes" } };
+const side = { image: { src: "/images/samosa.webp", alt: "Crispy samosas on a wooden board" } };
+
+export function Hero() {
 
   return (
     <section aria-labelledby="hero-heading" className="relative isolate overflow-hidden">
@@ -26,20 +23,20 @@ export async function Hero() {
         <div className="@container relative z-10">
           <p className="inline-flex items-center gap-2 rounded-full bg-sukuma-100 px-3 py-1.5 text-sm font-bold text-sukuma">
             <span aria-hidden className="size-2 rounded-full bg-sukuma" />
-            Kenyan food · Order on WhatsApp
+            Kenyan food near you · Order on WhatsApp
           </p>
 
           <h1 id="hero-heading" className="hero-line display mt-5 text-[clamp(2.1rem,13.4cqi,7.25rem)] text-ember [&>span]:whitespace-nowrap">
             <span className="block">Chakula cha</span>
-            <span className="block">Kibandaski,</span>
+            <span className="block">kibandaski,</span>
             <span className="!flex items-center gap-[0.12em] text-cocoa">
-              Ladha ya
+              karibu na
               <span aria-hidden className="relative inline-block h-[0.78em] w-[1.9em] shrink-0 overflow-hidden rounded-full ring-[0.06em] ring-maize">
                 <Image src="/images/nyama-choma.webp" alt="" fill sizes="(min-width: 1024px) 12rem, 6rem" className="object-cover" loading="eager" quality={70} />
               </span>
             </span>
             <span className="relative !inline-block text-cocoa">
-              kweli.
+              wewe.
               <svg aria-hidden viewBox="0 0 300 24" preserveAspectRatio="none" className="absolute -bottom-[0.12em] left-0 h-[0.16em] w-full text-maize">
                 <path d="M3 17C60 5 140 3 297 12" fill="none" stroke="currentColor" strokeWidth="9" strokeLinecap="round" pathLength={1} className="underline-draw" />
               </svg>
@@ -50,32 +47,24 @@ export async function Hero() {
           <Sparkle className="twinkle delay-2 absolute top-[38%] right-[2%] hidden size-5 text-ember sm:block" />
 
           <p className="mt-7 max-w-md text-lg leading-relaxed text-cocoa-700 sm:text-xl">
-            Fresh, filling Kenyan meals made for good days, busy days, and every craving in between.
+            Find kibandaskis near you, anywhere in Kenya. See the menu, the price and the delivery fee, then order on WhatsApp.
           </p>
 
           <div className="relative mt-8 flex flex-col gap-3 min-[430px]:flex-row">
             <CurlyArrow className="absolute -top-16 left-[calc(100%-2rem)] hidden w-24 -scale-x-100 rotate-[20deg] text-ember/70 xl:block" />
-            <a
-              href={whatsappLink(mainBranch.whatsapp, "Hello Kibandaski, I'd like to place an order.")}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={buttonClass("primary", "lg")}
-            >
-              <WhatsAppIcon className="size-6" />
-              Order on WhatsApp
-              <span className="sr-only">(opens WhatsApp)</span>
+            <a href="#near-me" className={buttonClass("primary", "lg")}>
+              <PinIcon className="size-6" />
+              Find food near me
             </a>
-            <Link href="/menu" className={buttonClass("outline", "lg")}>
-              View menu
+            <Link href="/vendor/login?mode=signup" className={buttonClass("outline", "lg")}>
+              List your kibandaski
               <ArrowRightIcon className="size-5" />
             </Link>
           </div>
 
           <ul className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-cocoa-700">
-            {["No sign-up needed", "Delivery or pick-up", earliest && `Open daily from ${formatTime(earliest.opens)}`]
-              .filter(Boolean)
-              .map((t) => (
-                <li key={t as string} className="flex items-center gap-1.5">
+            {["No sign-up needed", "Delivery or pick-up", "All 47 counties"].map((t) => (
+                <li key={t} className="flex items-center gap-1.5">
                   <CheckIcon className="size-4 text-sukuma" />
                   {t}
                 </li>
@@ -87,7 +76,7 @@ export async function Hero() {
         <div className="relative mx-auto aspect-square w-full max-w-[26rem] sm:max-w-[32rem] lg:max-w-none">
           <div aria-hidden className="absolute inset-[7%] rounded-full bg-ember" />
           <CircleText
-            text="FRESH DAILY ✺ MADE NA UPENDO ✺ ORDER ON WHATSAPP ✺ LADHA YA KWELI ✺ "
+            text="KARIBU NA WEWE ✺ ORDER ON WHATSAPP ✺ FRESH DAILY ✺ ALL 47 COUNTIES ✺ "
             className="absolute inset-0 grid"
             ringClass="fill-ember"
             radius={90}
@@ -120,8 +109,8 @@ export async function Hero() {
               <div className="relative aspect-[4/3] overflow-hidden rounded-2xl">
                 <Image src={side.image.src} alt={side.image.alt} fill sizes="12rem" className="object-cover" quality={70} />
               </div>
-              <p className="px-1 pt-1.5 text-xs font-bold leading-tight sm:text-sm">{side.name}</p>
-              <p className="px-1 text-sm font-extrabold text-ember">{formatKES(side.price)}</p>
+              <p className="px-1 pt-1.5 text-xs font-bold leading-tight sm:text-sm">Open now · 1.2 km</p>
+              <p className="px-1 text-sm font-extrabold text-ember">Delivers to you</p>
             </div>
             </div>
           )}
@@ -136,8 +125,8 @@ export async function Hero() {
             <div className="pop-in absolute bottom-[14%] right-0 size-[30%] [animation-delay:0.5s] sm:right-[2%]">
             <div className="hover-wiggle grid size-full rotate-12 place-items-center rounded-full bg-maize text-center text-cocoa shadow-xl">
               <div className="px-2 leading-none">
-                <p className="text-[clamp(0.7rem,2.4vw,0.85rem)] font-bold uppercase">{hero.name}</p>
-                <p className="display mt-1 text-[clamp(1.2rem,5.2vw,2rem)]">{formatKES(hero.price)}</p>
+                <p className="display text-[clamp(1.4rem,6vw,2.4rem)]">All 47</p>
+                <p className="text-[clamp(0.7rem,2.4vw,0.85rem)] font-bold uppercase">counties</p>
               </div>
             </div>
             </div>

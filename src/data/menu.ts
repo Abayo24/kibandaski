@@ -1,24 +1,16 @@
 import type { MenuItem } from "@/types/domain";
 
 /**
- * The Kibandaski menu.
- *
- * To change a price, name or photo, edit the entry below — every
- * card, the cart, the WhatsApp message and the SEO structured data
- * read from this list. Set `available: false` to show "Sold out".
- * Set `featured: true` to show a dish under "Popular" and in the "Flavor" collage
- * (4 works best — it fills one row).
- *
- * When an admin dashboard is added, replace src/lib/repositories/menu.ts
- * with database queries that return this same shape.
+ * Dish library used by the built-in demo kibandaskis (src/data/demo.ts).
+ * Real vendors manage their own menus in the vendor dashboard (Supabase).
  */
 
 const SEEDED = "2026-09-01T08:00:00.000Z";
 
-type Seed = Omit<MenuItem, "createdAt" | "updatedAt" | "available" | "featured"> &
+type Seed = Pick<MenuItem, "id" | "name" | "description" | "price" | "category" | "image"> &
   Partial<Pick<MenuItem, "available" | "featured">>;
 
-const seed = (s: Seed): MenuItem => ({
+const seed = (s: Seed): Omit<MenuItem, "vendorId" | "sortOrder"> => ({
   available: true,
   featured: false,
   createdAt: SEEDED,
@@ -26,7 +18,7 @@ const seed = (s: Seed): MenuItem => ({
   ...s,
 });
 
-export const menuItems: MenuItem[] = [
+export const dishes = [
   // Breakfast
   seed({
     id: "chai-mandazi",
@@ -225,3 +217,5 @@ export const menuItems: MenuItem[] = [
     image: { src: "/images/tropical-juice.webp", alt: "A glass of yellow tropical juice" },
   }),
 ];
+
+export const dishById = new Map(dishes.map((d) => [d.id, d]));

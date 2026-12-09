@@ -1,20 +1,21 @@
 import type { Metadata } from "next";
 import { AboutSection } from "@/components/sections/AboutSection";
-import { Testimonials } from "@/components/sections/Testimonials";
+import { ForVendors, HowItWorks } from "@/components/market/MarketSections";
 import { CtaBanner } from "@/components/sections/LocationSection";
 
 export const metadata: Metadata = {
-  title: "About Us — Kenyan Food Made with Love",
+  title: "About & How It Works",
   description:
-    "Kibandaski serves tasty, filling and affordable Kenyan meals cooked fresh every day. Learn our story and order on WhatsApp.",
+    "Kibandaski helps you find kibandaskis near you anywhere in Kenya and order on WhatsApp, and helps kibandaski owners get online and take orders easily.",
   alternates: { canonical: "/about" },
 };
 
 export default function AboutPage() {
   return (
     <>
-      <AboutSection variant="full" />
-      <Testimonials />
+      <AboutSection />
+      <HowItWorks />
+      <ForVendors />
       <CtaBanner />
     </>
   );

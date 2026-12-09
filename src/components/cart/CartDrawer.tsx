@@ -10,11 +10,14 @@ import { useDialog } from "@/components/ui/useDialog";
 import { BagIcon, CloseIcon, CheckIcon, WhatsAppIcon } from "@/components/ui/Icons";
 import { buttonClass } from "@/components/ui/button";
 import { formatKES } from "@/lib/format";
+import { saveRecentOrder } from "@/lib/recentOrders";
 
 /** Loaded on demand (see CartMount) so the checkout code isn't in the initial bundle. */
 export default function CartDrawer() {
-  const { isOpen, closeCart, lines, count, total, setQuantity, remove, clear } = useCart();
+  const { vendor, isOpen, closeCart, lines, count, total, setQuantity, remove, clear } = useCart();
   const [sentUrl, setSentUrl] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const [token, setToken] = useState<string | null>(null);
   const onClose = useCallback(() => closeCart(), [closeCart]);
   const ref = useDialog(isOpen, onClose);
 
@@ -48,12 +51,17 @@ export default function CartDrawer() {
             </span>
             <h3 className="display text-4xl text-cocoa">Almost done!</h3>
             <p className="max-w-xs text-cocoa-700">
-              WhatsApp should now be open with your order typed out. <strong>Tap send</strong> and we&apos;ll confirm your order and delivery time.
+              Order <strong>#{code}</strong> is ready in WhatsApp. <strong>Tap send</strong> and {vendor.name} will confirm your order and delivery time.
             </p>
             <a href={sentUrl} target="_blank" rel="noopener noreferrer" className={buttonClass("whatsapp", "md")}>
               <WhatsAppIcon className="size-5" />
               Open WhatsApp again
             </a>
+            {token && (
+              <Link href={`/o/${token}`} onClick={closeCart} className={buttonClass("primary", "md")}>
+                Track your order
+              </Link>
+            )}
             <div className="flex flex-wrap justify-center gap-3">
               <button type="button" onClick={startOver} className={buttonClass("outline", "sm")}>
                 Start a new order
@@ -70,15 +78,22 @@ export default function CartDrawer() {
             </span>
             <h3 className="display text-4xl">Your plate is empty</h3>
             <p className="max-w-xs text-cocoa-700">Pick something tasty from the menu and it&apos;ll show up here.</p>
-            <Link href="/menu" onClick={closeCart} className={buttonClass("primary", "md")}>
+            <button type="button" onClick={closeCart} className={buttonClass("primary", "md")}>
               Browse the menu
-            </Link>
+            </button>
           </div>
         ) : (
           <WhatsAppCheckout
             lines={lines}
             total={total}
-            onSent={setSentUrl}
+            onSent={(url, order) => {
+              setSentUrl(url);
+              setCode(order.code);
+              setToken(order.token);
+              if (order.token) {
+                saveRecentOrder({ token: order.token, code: order.code, vendorName: order.vendorName, total: order.total, at: new Date().toISOString() });
+              }
+            }}
             itemList={
               <ul className="divide-y-2 divide-sand" aria-label="Items in your order">
                 {lines.map((l) => (

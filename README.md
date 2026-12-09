@@ -1,142 +1,123 @@
+# Kibandaski
 
-Built with Next.js 16 (App Router), TypeScript, Tailwind CSS v4. Every page is statically generated.
+A countrywide marketplace for Kenya's kibandaskis. Customers find kibandaskis **near them** (by GPS or county), see menus, prices and delivery fees, and order on **WhatsApp**. Kibandaski owners sign up, manage their menu, hours and delivery from their phone, and get an orders list.
+
+Built with Next.js 16 (App Router), TypeScript, Tailwind CSS v4 and Supabase (Postgres, logins, photo storage).
 
 ## Quick start
 
 ```bash
 npm install
-cp .env.example .env.local   # optional, defaults work
+cp .env.example .env.local   # optional
 npm run dev                  # http://localhost:3000
 ```
 
+Without Supabase settings the site runs in **demo mode**: six sample kibandaskis (Nairobi CBD, Westlands, Mombasa, Nakuru, Kisumu, Eldoret), clearly labelled "Demo", with orders going to the support WhatsApp number. Vendor sign-up shows a "coming soon" notice until you connect Supabase.
+
 | Script | What it does |
 | --- | --- |
-| `npm run dev` | Dev server with hot reload |
-| `npm run build` / `npm start` | Production build and server, with the full security headers |
-| `npm run preview:local` | Production build that works over plain `http://localhost` and inside embedded preview panes |
+| `npm run dev` | Dev server |
+| `npm run build` / `npm start` | Production build and server (full security headers) |
+| `npm run preview:local` | Production build that works over plain `http://localhost` and in preview panes |
 | `npm run typecheck` | TypeScript check |
-| `npm run images` | Re-downloads the placeholder photos into `public/images` as WebP |
-| `npm run brand-assets` | Regenerates `apple-icon.png` and the social share image `public/og.jpg` |
+| `npm run test:db` | Runs the database migration in an in-memory Postgres and checks every security rule (42 checks) |
 
-## Everyday edits (no code knowledge needed)
+## Going live: connect Supabase (about 15 minutes)
 
-| I want to change… | Edit this file |
-| --- | --- |
-| A dish, its price, photo or description | `src/data/menu.ts` |
-| Mark a dish sold out | `src/data/menu.ts` → `available: false` |
-| Which dishes show under **Popular** and in the "Flavor" collage | `src/data/menu.ts` → `featured: true` (4 works best) |
-| Category names, order or tile photos | `src/data/categories.ts` |
-| Weekly deals (Lunch Combo, Weekend Choma…) | `src/data/promotions.ts` |
-| Customer reviews | `src/data/testimonials.ts` |
-| Phone, WhatsApp number, opening hours, address, map | `src/config/site.ts` (or env vars) |
-| Social media links | `src/config/site.ts` → `social` |
+1. **Create a project** at [supabase.com](https://supabase.com) (the free tier is fine to start). Pick the region closest to Kenya (e.g. Frankfurt or Cape Town if offered).
+2. **Create the database:** open **SQL Editor → New query**, paste all of [`supabase/migrations/0001_marketplace.sql`](supabase/migrations/0001_marketplace.sql) and press **Run**. Then do the same with [`0002_tracking_and_account_deletion.sql`](supabase/migrations/0002_tracking_and_account_deletion.sql). Together they create the tables, security rules, the "near me" search, order checking, order tracking, account deletion and the photo bucket. Both are safe to run again.
+3. **Auth settings** (Authentication):
+   - **URL Configuration → Site URL:** your site, e.g. `https://kibandaski.co.ke`. Add `https://kibandaski.co.ke/auth/callback` (and your `*.vercel.app` URL) to **Redirect URLs**.
+   - **Providers → Email:** keep it enabled. If you leave "Confirm email" on, vendors must click a link before logging in. Supabase's built-in email sender only sends a few emails per hour, so for real launch add your own SMTP (Authentication → Emails → SMTP, e.g. Resend or Brevo) **or** turn "Confirm email" off.
+4. **Add the keys to Vercel** (Project → Settings → Environment Variables), from Supabase **Project Settings → API**:
+   - `NEXT_PUBLIC_SUPABASE_URL` = the Project URL
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` = the `anon` / publishable key
+   - `NEXT_PUBLIC_SITE_URL` = your site URL
 
-Prices are whole Kenyan shillings (`450` means KES 450). The cards, the cart, the WhatsApp message and the Google structured data all read from these files, so each change only needs making once.
+   Then **redeploy**. Never use the `service_role` key anywhere; the app doesn't need it.
+5. **Make yourself admin:** sign up once on the site (`/vendor/login?mode=signup`), then run in the SQL Editor:
+   ```sql
+   update public.profiles set role = 'admin'
+   where id = (select id from auth.users where email = 'you@example.com');
+   ```
+   You'll now see **Admin** in your dashboard (`/admin`) to approve or suspend kibandaskis.
+6. **Social sign-in (Google / Facebook)** for kibandaski owners, see below.
 
-### Photos
-The dish photos are **placeholders** from Unsplash (free licence), listed with photographer credits in `src/data/image-sources.json`. Before launch, replace them with real photos of Kibandaski's food: drop your photo into `public/images/` with the same file name (e.g. `pilau-beef.webp`). Any size works because Next.js resizes it and serves AVIF/WebP automatically.
+Orders older than 90 days (with customer details) are deleted automatically, as the Privacy Policy says. No scheduled job is needed.
 
-### Before going live, replace:
-- [ ] **Testimonials**: the current ones are made-up examples for development (`src/data/testimonials.ts`)
-- [ ] **Social links**: confirm the `kibandaski` handles are really yours (`src/config/site.ts`)
-- [ ] **Address**: add street/area/city (`src/config/site.ts`, used on the Contact page and in Google's data)
-- [ ] **Map**: set `NEXT_PUBLIC_MAP_EMBED_URL` (Google Maps → Share → Embed a map → copy the `src` URL)
-- [ ] **Photos**: real food photography (see above)
-- [ ] **Domain**: set `NEXT_PUBLIC_SITE_URL` to the real domain (canonical URLs, sitemap, structured data)
+### Social sign-in
 
-## How ordering works
+The vendor login shows **Continue with Google** (and Facebook if you want it). Which buttons appear is controlled by `NEXT_PUBLIC_AUTH_PROVIDERS` in Vercel, e.g. `google` or `google,facebook` (default: `google`; set it to empty to hide them). Each provider must also be switched on in Supabase:
 
-1. Customers tap **Add** on any dish. The cart is stored in their browser only, so it survives a refresh; only item ids and quantities are kept.
-2. The cart drawer (header button, or the sticky "View order" bar on phones) lets them change quantities, remove items, choose delivery or pick-up, and enter name, phone, location and notes.
-3. **Order via WhatsApp** validates the form and opens `https://wa.me/254769622996` with a pre-filled message:
+**Google**
+1. In [Google Cloud Console](https://console.cloud.google.com/) → APIs & Services → **OAuth consent screen**: app name "Kibandaski", support email, and your site's `/privacy` and `/terms` links.
+2. **Credentials → Create credentials → OAuth client ID → Web application.** Under *Authorized redirect URIs* add the callback URL shown in Supabase (Authentication → Providers → Google), which looks like `https://YOUR-PROJECT.supabase.co/auth/v1/callback`.
+3. Copy the **Client ID** and **Client secret** into Supabase → Authentication → Providers → **Google**, and enable it.
 
-```
-Hello Kibandaski,
-I would like to place an order:
+**Facebook** (optional)
+1. At [developers.facebook.com](https://developers.facebook.com/) create an app (type *Consumer*), add **Facebook Login**.
+2. Set *Valid OAuth Redirect URIs* to the same Supabase callback URL, and set the Privacy Policy URL and *User data deletion* URL to `https://your-site/privacy#delete`.
+3. Copy the App ID and App secret into Supabase → Authentication → Providers → **Facebook**, enable it, and add `facebook` to `NEXT_PUBLIC_AUTH_PROVIDERS`.
 
-2x Chicken & Chips - KES 900
-1x Ugali & Beef - KES 400
+New users who sign in with Google or Facebook go straight to setting up their kibandaski. If someone signs in with Google using the same email as an existing password account, Supabase links them to the same account.
 
-Total: KES 1,300
+## How it works
 
-Name: John
-Phone: 0712345678
-Location: Nairobi CBD
+### For customers
+1. **Find:** on the home page, tap **Use my location** (asked only when tapped, not saved) or choose a county, or search a food ("pilau") or place ("Kibera"). Results are sorted by distance and show open/closed, distance, delivery fee and starting price. Every county also has its own page (`/county/nakuru`), which helps people find you on Google.
+2. **Order:** on a kibandaski's page (`/k/their-name`), add dishes. At checkout, **Pin my location** shows the exact distance and delivery fee, and blocks orders outside the delivery area (with a switch to pick-up).
+3. **Send:** the server re-prices everything from the database, saves the order with a code (e.g. `#A3F40C`) and opens WhatsApp with the full order, total and a Google Maps pin, addressed to that kibandaski. The customer pays the kibandaski directly.
+4. **Track:** after ordering, **Track your order** opens a private page (`/o/…`, secret link) that updates by itself as the kibandaski taps Accept → Cooking → On the way → Delivered. Recent orders are remembered on the customer's phone under **My recent orders** (no account needed).
 
-Order notes:
-Please make the chicken spicy.
-```
+### For kibandaski owners (`/vendor`)
+- **Sign up** with email and password, then fill in: name, link (`/k/mama-pilau-kibera`), WhatsApp number, county and town, a **location pin** ("Use my current location", tapped while at the kibanda), opening hours and delivery terms.
+- **Menu:** add dishes with a photo straight from the phone camera (photos are shrunk on the phone before upload, so they're quick on mobile data), mark items **Sold out / Back on** in one tap, and mark **Popular** dishes to show first.
+- **Today:** an open/closed switch for busy days, today's orders and sales, a setup checklist, and a **Share on WhatsApp** button for their link.
+- **Orders:** new orders appear automatically (every 30 s; the browser tab shows the count) with one-tap steps **Accept → Start cooking → Out for delivery → Delivered**, plus Call, WhatsApp and Map buttons for the customer.
+- New listings stay hidden until an admin approves them.
 
-Prices in the message always come from the menu data, never from what's stored in the browser. Customer details are not stored anywhere by the website.
+### Delivery
+Each kibandaski sets **pick-up and/or delivery**, a **delivery radius** (km), a **base fee + fee per km**, and an optional **minimum order**. Fee = base + (distance in km, rounded up) × per-km fee; e.g. KES 50 + 2 × KES 20 = KES 90 for 1.4 km. The same rule runs in the browser (preview) and in the database (`place_order`), so the customer can't change it. If the customer doesn't share a pin, the order goes through with the fee marked "to be confirmed".
 
 ## Project structure
 
 ```
+supabase/
+  migrations/0001_marketplace.sql   Tables, Row Level Security, nearby_vendors(), place_order(), storage
+  tests/policies.test.mjs           In-memory Postgres tests of all security rules (npm run test:db)
 src/
-  app/                    Routes: / /menu /about /contact, plus sitemap, robots, manifest, icons
-    api/menu/route.ts     Public read-only menu API (rate limited)
-  components/
-    layout/               Navbar, Footer, MenuSearch (lazy-loaded)
-    sections/             Hero, MenuSection, FeaturedSection, PromoSection, AboutSection,
-                          Testimonials, LocationSection / CtaBanner
-    menu/                 MenuExplorer, CategoryFilter, MenuGrid, MenuCard, AddToOrder
-    cart/                 CartProvider, CartDrawer (lazy), WhatsAppCheckout, QuantityStepper,
-                          CartButton, MobileCartBar
-    ui/                   Icons, Logo, button styles, dialog hook
-    seo/                  JSON-LD helper
-  config/site.ts          Branches, contact details, hours, nav, SEO keywords
-  data/                   Menu, categories, promotions, testimonials (the "CMS")
-  lib/
-    repositories/         Data access: swap for a database later, UI stays the same
-    ordering/             Checkout validation/sanitisation + WhatsApp message builder
-    seo/jsonld.ts         Restaurant / LocalBusiness / Menu / MenuItem structured data
-    rate-limit.ts, format.ts
-  types/domain.ts         MenuItem, Category, Promotion, Branch, ...
+  app/
+    page.tsx                 Home: hero, near-me finder, how it works, for vendors, counties
+    k/[slug]/                A kibandaski's public page (menu, cart, WhatsApp checkout)
+    county/[slug]/           47 county pages
+    vendor/                  Vendor dashboard: login, setup, today, menu, orders, settings + server actions
+    admin/                   Approve / suspend kibandaskis
+    api/vendors, api/orders  Public, rate-limited search and order endpoints
+    auth/callback            Email confirmation / password reset links
+  proxy.ts                   Keeps vendor logins fresh; protects /vendor and /admin
+  components/market/         VendorCard, NearbyFinder, VendorHero, marketing sections
+  components/vendor/         Dashboard forms (VendorForm, MenuItemForm, ImageUpload, …)
+  components/cart/           Per-kibandaski cart + WhatsApp checkout
+  lib/data/marketplace.ts    Public data: Supabase when configured, demo data otherwise
+  lib/geo.ts, lib/hours.ts   Distance, delivery fee, opening hours (same rules as the SQL)
+  lib/vendor/                Session/role helpers and form validation
+  data/                      Counties, categories, demo kibandaskis and dish library
 ```
-
-## Built to grow
-
-- **Admin dashboard / CMS**: all content goes through `src/lib/repositories/*`. Replace those functions with database or CMS queries that return the same types (`src/types/domain.ts`) and no component changes. `MenuItem` already has `id, name, description, price, category, image, available, featured, createdAt, updatedAt`.
-- **Multiple branches**: `branches` in `src/config/site.ts` is already a list, with per-branch hours, number and map.
-- **Online payments / M-Pesa**: checkout is isolated in `src/lib/ordering/`. Validation is framework-free, so the same rules can guard a future `POST /api/orders`. Keep secrets (e.g. `MPESA_CONSUMER_SECRET`) in server-only env vars without the `NEXT_PUBLIC_` prefix.
-- **Delivery zones, inventory, promotions**: `available` on menu items, `active` on promotions; add zones as another typed data file behind a repository.
-- **Mobile app / partners**: `GET /api/menu?category=nyama` returns the live menu.
 
 ## Security
 
-- Strict Content-Security-Policy, HSTS, `X-Frame-Options: DENY`, `nosniff`, Referrer-Policy, Permissions-Policy, COOP (`next.config.ts`). HSTS and anti-framing are switched off only for `npm run dev` and `preview:local`.
-- Checkout input is validated (Kenyan phone format, name characters, length limits) and sanitised (control and zero-width characters stripped) before it's put in the message. The message is URL-encoded, and React escapes everything it renders.
-- JSON-LD is serialised with `<`, `>`, `&` escaped.
-- The public API is GET-only, validates query parameters, and is rate limited (60 requests/min per IP; in-memory, so move it to Redis/Upstash if you run multiple instances).
-- No secrets live in the code, no accounts are required, and no customer data is stored.
+- **Row Level Security everywhere.** The public can read only approved kibandaskis and their menus. Vendors can change only their own kibandaski, menu and order statuses, and can't approve themselves, change an approved link, or edit an order's prices. Photo uploads are limited to the vendor's own folder (2 MB, images only). Only admins approve or suspend. All of this is enforced by the database and covered by `npm run test:db`.
+- **Orders are created only by `place_order()`**, which re-prices from the database, checks opening hours, delivery radius, minimum order and phone format, and limits each phone number to 5 orders per 10 minutes. The API adds per-IP rate limits, a same-origin check and input validation.
+- Strict Content-Security-Policy (allowing only your Supabase project), HSTS, anti-framing, `nosniff` and Permissions-Policy (location is allowed only for this site). Server actions re-check the signed-in user before every change.
+- Customer data is limited to what delivery needs, visible only to that kibandaski (and admins), and can be purged automatically after 90 days.
 
-## Art & motion
+## Before launch checklist
+- [ ] Supabase connected (steps above) and yourself made admin
+- [ ] Your own SMTP set up, or email confirmation turned off
+- [ ] `NEXT_PUBLIC_SITE_URL` set to the real domain
+- [ ] Confirm the social links in `src/config/site.ts` are yours
+- [ ] Google sign-in set up (or set `NEXT_PUBLIC_AUTH_PROVIDERS` empty to hide the button)
+- [ ] Have someone with legal knowledge review `/privacy` and `/terms` (written in plain language as a starting point)
 
-The decorative art lives in `src/components/art/Art.tsx`: hand-drawn chilli, sukuma leaf, tomato, sparkle, squiggle and curly-arrow doodles, rising steam, a spinning circle-text sticker (`CircleText`), a kitenge-inspired pattern band, wave dividers and a rotating sunburst. The motion utilities (`.bob`, `.sway`, `.twinkle`, `.spin-slow`, `.steam`, `.draw-in`, and the hero entrance classes) and the pattern backgrounds (`.kitenge`, `.bg-doodles`) are defined in `src/app/globals.css`.
-
-- The hero headline slides up line by line, the plate spins in, the price sticker pops, and the "kweli." underline draws itself.
-- Hand-drawn underlines and arrows draw themselves as you scroll (pure CSS scroll timelines).
-- Tapping **Add** flies a round photo of the dish into the cart button, which bumps (`src/lib/flyToCart.ts`).
-- Cards lift, tilt or zoom their photo on hover, the category photos grow, the price sticker wiggles and the Add button's plus sign spins.
-
-All looping motion animates only `transform`/`opacity`, all art is `aria-hidden`, and everything stops for visitors who set `prefers-reduced-motion`.
-
-## Accessibility & performance
-
-- Semantic landmarks, one `h1` per page, logical heading order, a skip link, visible focus rings, native `<dialog>` for the cart, menu and search (focus trap and Esc), labelled form fields with linked error messages, ≥44px touch targets, `prefers-reduced-motion` respected, and sold-out states shown in text, not colour alone.
-- Images are served as AVIF/WebP at responsive sizes and lazy-loaded below the fold. Fonts are self-hosted with `next/font`. The cart and search code only load when first opened. Scroll reveals are pure CSS, with no JavaScript.
-
-Lighthouse (mobile, production build), measured on the development machine:
-
-| Page | Performance* | Accessibility | Best Practices | SEO |
-| --- | --- | --- | --- | --- |
-| Home | 90 | 100 | 100 | 100 |
-| Menu | 90 | 100 | 100 | 100 |
-| About | 96 | 100 | 100 | 100 |
-| Contact | 97 | 100 | 100 | 100 |
-
-\*Performance was run with a 2× CPU slowdown instead of Lighthouse's default 4×, because the test machine is slower than Lighthouse assumes (its CPU benchmark scored about 900–1,100). With the default 4× setting, performance scored 78–92 (home 78, menu 79–89 across repeat runs). Run Lighthouse again on the deployed site for definitive numbers.
-
-## Deploying
-
-Works on Vercel, Netlify or any Node 20.9+ host (`npm run build && npm start`). Set `NEXT_PUBLIC_SITE_URL` (and optionally `NEXT_PUBLIC_WHATSAPP_NUMBER`, `NEXT_PUBLIC_MAP_EMBED_URL`) in the host's environment settings. The site URL can be written with or without `https://`; if it is missing or invalid, the build uses Vercel's production domain, then `https://kibandaski.co.ke`.
+## Ideas for later
+M-Pesa (STK push) payments (needs your own Daraja business shortcode and keys), a shared boda rider network, SMS alerts for new orders, multiple branches per owner, and reviews. The data model (`orders.status`, delivery settings per vendor) is ready to extend for these.

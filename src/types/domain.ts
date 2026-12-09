@@ -1,7 +1,7 @@
 /**
- * Domain types. These mirror the shape a future database / admin
- * dashboard will store, so the UI never has to change when the data
- * source does. Money is always an integer amount in Kenyan shillings.
+ * Domain types for the Kibandaski marketplace. They mirror the Supabase
+ * tables in supabase/migrations/0001_marketplace.sql (camelCased).
+ * Money is always whole Kenyan shillings.
  */
 
 export type ISODateString = string;
@@ -15,14 +15,13 @@ export type CategoryId =
   | "ugali"
   | "chapati"
   | "pilau"
-  | "drinks";
+  | "drinks"
+  | "other";
 
 export interface Category {
   id: CategoryId;
   name: string;
-  /** Short Swahili/English tagline shown under the filter. */
   tagline: string;
-  /** Image used for the filter tile. */
   image: string;
   sortOrder: number;
 }
@@ -34,62 +33,140 @@ export interface MenuImage {
 
 export interface MenuItem {
   id: string;
+  vendorId: string;
   name: string;
   description: string;
-  /** Price in whole KES. */
   price: number;
   category: CategoryId;
   image: MenuImage;
   available: boolean;
   featured: boolean;
+  sortOrder: number;
   createdAt: ISODateString;
   updatedAt: ISODateString;
 }
 
-export interface Promotion {
+/** One entry per weekday, index 0 = Sunday. Times are "HH:MM", Kenyan time. */
+export interface DayHours {
+  open: string;
+  close: string;
+  closed: boolean;
+}
+
+export type VendorStatus = "pending" | "approved" | "suspended";
+
+export interface DeliverySettings {
+  offersPickup: boolean;
+  offersDelivery: boolean;
+  radiusKm: number;
+  baseFee: number;
+  feePerKm: number;
+  minOrder: number;
+}
+
+export interface Vendor {
   id: string;
-  title: string;
-  subtitle: string;
+  slug: string;
+  name: string;
+  tagline: string;
   description: string;
-  /** Pre-filled WhatsApp message used by the CTA. */
-  whatsappMessage: string;
-  ctaLabel: string;
-  image: MenuImage;
-  tone: "maize" | "cream" | "sukuma";
-  active: boolean;
-}
-
-export interface Testimonial {
-  id: string;
-  name: string;
-  area: string;
-  quote: string;
-  rating: 1 | 2 | 3 | 4 | 5;
-}
-
-export type Weekday = "Mo" | "Tu" | "We" | "Th" | "Fr" | "Sa" | "Su";
-
-export interface OpeningHours {
-  label: string;
-  days: Weekday[];
-  /** 24h "HH:MM" */
-  opens: string;
-  closes: string;
-}
-
-export interface Branch {
-  id: string;
-  name: string;
-  street?: string;
-  area?: string;
-  city?: string;
-  country: string;
-  countryCode: "KE";
-  phoneDisplay: string;
-  /** International format, digits only e.g. 254769622996 */
+  /** International format, digits only, e.g. 254712345678 */
   whatsapp: string;
-  hours: OpeningHours[];
-  /** Google Maps embed URL. Empty shows a placeholder. */
-  mapEmbedUrl: string;
-  geo?: { lat: number; lng: number };
+  county: string;
+  town: string;
+  address: string;
+  lat: number;
+  lng: number;
+  coverImage: string | null;
+  status: VendorStatus;
+  isOpen: boolean;
+  hours: DayHours[];
+  delivery: DeliverySettings;
+  createdAt: ISODateString;
+  updatedAt: ISODateString;
+}
+
+/** Lightweight vendor row used in "near you" lists. */
+export interface VendorSummary {
+  id: string;
+  slug: string;
+  name: string;
+  tagline: string;
+  county: string;
+  town: string;
+  lat: number;
+  lng: number;
+  coverImage: string | null;
+  openNow: boolean;
+  delivery: Pick<DeliverySettings, "offersPickup" | "offersDelivery" | "radiusKm" | "baseFee" | "feePerKm">;
+  minPrice: number | null;
+  itemCount: number;
+  /** Present when the search had a location. */
+  distanceKm: number | null;
+}
+
+export type OrderStatus = "new" | "accepted" | "preparing" | "on_the_way" | "completed" | "cancelled";
+export type Fulfilment = "delivery" | "pickup";
+
+export interface OrderLine {
+  id: string;
+  name: string;
+  qty: number;
+  unitPrice: number;
+}
+
+export interface Order {
+  id: string;
+  vendorId: string;
+  code: string;
+  items: OrderLine[];
+  subtotal: number;
+  deliveryFee: number | null;
+  total: number;
+  fulfilment: Fulfilment;
+  customerName: string;
+  customerPhone: string;
+  locationText: string | null;
+  lat: number | null;
+  lng: number | null;
+  distanceKm: number | null;
+  notes: string | null;
+  status: OrderStatus;
+  createdAt: ISODateString;
+}
+
+/** What place_order returns. */
+export interface PlacedOrder {
+  code: string;
+  /** Secret token for the customer's tracking page (null in demo mode). */
+  token: string | null;
+  lines: OrderLine[];
+  subtotal: number;
+  deliveryFee: number | null;
+  total: number;
+  distanceKm: number | null;
+  vendorWhatsapp: string;
+  vendorName: string;
+}
+
+/** What a customer sees on their tracking page. */
+export interface OrderTracking {
+  code: string;
+  status: OrderStatus;
+  items: OrderLine[];
+  subtotal: number;
+  deliveryFee: number | null;
+  total: number;
+  fulfilment: Fulfilment;
+  createdAt: ISODateString;
+  updatedAt: ISODateString;
+  vendor: { name: string; slug: string; whatsapp: string; lat: number; lng: number };
+}
+
+export interface County {
+  slug: string;
+  name: string;
+  /** County HQ coordinates, used as a centre when a customer picks a county. */
+  lat: number;
+  lng: number;
 }
