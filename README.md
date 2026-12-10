@@ -25,7 +25,7 @@ Without Supabase settings the site runs in **demo mode**: six sample kibandaskis
 ## Going live: connect Supabase (about 15 minutes)
 
 1. **Create a project** at [supabase.com](https://supabase.com) (the free tier is fine to start). Pick the region closest to Kenya (e.g. Frankfurt or Cape Town if offered).
-2. **Create the database:** open **SQL Editor → New query**, paste all of [`supabase/migrations/0001_marketplace.sql`](supabase/migrations/0001_marketplace.sql) and press **Run**. Then do the same with [`0002_tracking_and_account_deletion.sql`](supabase/migrations/0002_tracking_and_account_deletion.sql). Together they create the tables, security rules, the "near me" search, order checking, order tracking, account deletion and the photo bucket. Both are safe to run again.
+2. **Create the database:** open **SQL Editor → New query**, paste all of [`supabase/migrations/0001_marketplace.sql`](supabase/migrations/0001_marketplace.sql) and press **Run**. Then do the same, in order, with [`0002_tracking_and_account_deletion.sql`](supabase/migrations/0002_tracking_and_account_deletion.sql) and [`0003_table_grants.sql`](supabase/migrations/0003_table_grants.sql). Together they create the tables, security rules, table permissions, the "near me" search, order checking, order tracking, account deletion and the photo bucket. All three are safe to run again. If the build fails with "permission denied for table vendors", 0003 has not been run.
 3. **Auth settings** (Authentication):
    - **URL Configuration → Site URL:** your site, e.g. `https://kibandaski.co.ke`. Add `https://kibandaski.co.ke/auth/callback` (and your `*.vercel.app` URL) to **Redirect URLs**.
    - **Providers → Email:** keep it enabled. If you leave "Confirm email" on, vendors must click a link before logging in. Supabase's built-in email sender only sends a few emails per hour, so for real launch add your own SMTP (Authentication → Emails → SMTP, e.g. Resend or Brevo) **or** turn "Confirm email" off.
@@ -84,6 +84,8 @@ Each kibandaski sets **pick-up and/or delivery**, a **delivery radius** (km), a 
 ```
 supabase/
   migrations/0001_marketplace.sql   Tables, Row Level Security, nearby_vendors(), place_order(), storage
+  migrations/0002_tracking_and_account_deletion.sql   Order tracking links, account deletion
+  migrations/0003_table_grants.sql   Table permissions for visitors and vendors
   tests/policies.test.mjs           In-memory Postgres tests of all security rules (npm run test:db)
 src/
   app/

@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 
 process.on('unhandledRejection', (e) => { console.log('UNCAUGHT:', e.message, e.where ?? ''); process.exit(1); });
 
-const migration = ["0001_marketplace.sql", "0002_tracking_and_account_deletion.sql"]
+const migration = ["0001_marketplace.sql", "0002_tracking_and_account_deletion.sql", "0003_table_grants.sql"]
   .map((f) => readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"))
   .join("\n");
 const db = new PGlite();
@@ -33,7 +33,6 @@ await db.exec(`
   grant select, insert, update, delete on storage.objects to authenticated;
 `);
 try { await db.exec(migration); } catch (e) { console.log("MIGRATION ERROR:", e.message, e.where ?? ""); process.exit(1); }
-await db.exec(`grant select, insert, update, delete on all tables in schema public to anon, authenticated;`);
 ok(true, "migration applied");
 // re-run to confirm idempotency
 try { await db.exec(migration); } catch (e) { console.log("RERUN ERROR:", e.message, e.where ?? ""); process.exit(1); }
@@ -121,8 +120,9 @@ await expectError(`select place_order('mama-b',$1::jsonb,'delivery','John','0712
 for (let i = 0; i < 4; i++) await po(["mama-a", JSON.stringify([{ id: chap, qty: 1 }]), "pickup", "John", "0712345678", null, null, null, null]);
 await expectError(`select place_order('mama-a',$1::jsonb,'pickup','John','0712345678',null,null,null,null)`, [JSON.stringify([{ id: chap, qty: 1 }])], "too_many_orders", "same phone limited to 5 orders / 10 min");
 
-ok((await db.query("select count(*)::int n from orders")).rows[0].n === 0, "public cannot read orders");
-await expectError(`insert into orders (vendor_id, code, items, subtotal, total, fulfilment, customer_name, customer_phone) values ($1,'X','[]',1,1,'pickup','x','0712345678')`, [va.id], "row-level security", "public cannot insert orders directly");
+await expectError("select count(*)::int n from orders", [], "permission denied", "public cannot read orders");
+await expectError("insert into vendors (owner_id, slug, name) values (gen_random_uuid(), 'x-anon', 'X')", [], "permission denied", "public cannot create vendors directly");
+await expectError(`insert into orders (vendor_id, code, items, subtotal, total, fulfilment, customer_name, customer_phone) values ($1,'X','[]',1,1,'pickup','x','0712345678')`, [va.id], "permission denied", "public cannot insert orders directly");
 
 await as("authenticated", B);
 ok((await db.query("select count(*)::int n from orders")).rows[0].n === 0, "other vendor cannot read Mama A's orders");
@@ -132,7 +132,7 @@ ok((await db.query("select count(*)::int n from orders")).rows[0].n === 7, "vend
 await db.query("update orders set status = 'accepted', total = 1 where code = $1", [r1.code]);
 const o1 = (await db.query("select status, total from orders where code = $1", [r1.code])).rows[0];
 ok(o1.status === "accepted" && o1.total === r1.total, "vendor changes status only (total untouched)");
-ok((await db.query(`update profiles set role = 'admin' where id = $1`, [A])).affectedRows === 0, 'vendor cannot make themselves admin (0 rows updated)');
+await expectError(`update profiles set role = 'admin' where id = $1`, [A], "permission denied", "vendor cannot make themselves admin");
 const prof = (await db.query("select role from profiles where id = $1", [A])).rows[0];
 ok(prof?.role === "vendor", "role still vendor");
 
